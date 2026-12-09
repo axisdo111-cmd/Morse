@@ -42,11 +42,13 @@ import com.morsepro.app.morse.PcbLayout
 
 /**
  * Écran unique, de haut en bas : rectangle « Convention », carte PCB, écran LCD, manipulateur.
+ * Double toucher sur la carte : elle se retourne sur le mémo NATO-Morse ; le manipulateur la remet à l'endroit.
  */
 @Composable
 fun MorseProScreen(vm: MorseViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showMessage by rememberSaveable { mutableStateOf(false) }
+    var memoShown by rememberSaveable { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -63,12 +65,19 @@ fun MorseProScreen(vm: MorseViewModel) {
         )
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PcbBoard(
-                litCode = vm.litCode,
-                speakerOn = vm.settings.sound && vm.signal != null,
-                onNodeTap = vm::preview,
+            FlipCard(
+                flipped = memoShown,
+                onBackDoubleTap = { memoShown = false },
                 modifier = Modifier.aspectRatio(PcbLayout.WIDTH / PcbLayout.HEIGHT, matchHeightConstraintsFirst = true),
-            )
+            ) {
+                PcbBoard(
+                    litCode = vm.litCode,
+                    speakerOn = vm.settings.sound && vm.signal != null,
+                    onNodeTap = vm::preview,
+                    onDoubleTap = { memoShown = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         LcdScreen(
@@ -111,7 +120,7 @@ fun MorseProScreen(vm: MorseViewModel) {
             signal = vm.signal,
             pressed = vm.keyPressed,
             enabled = !vm.playing,
-            onDown = vm::keyDown,
+            onDown = { memoShown = false; vm.keyDown() },
             onUp = vm::keyUp,
             modifier = Modifier.fillMaxWidth().height(120.dp),
         )

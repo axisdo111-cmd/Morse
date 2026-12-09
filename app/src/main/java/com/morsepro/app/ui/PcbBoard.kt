@@ -32,7 +32,7 @@ import com.morsepro.app.morse.Signal
 /**
  * Reproduction de la carte « Morse Pro PCB » (modèle Morse_Pro_PCB4). Les LED du chemin
  * [litCode] s'allument : rectangles en rouge (trait), ronds en vert (point).
- * Toucher une lettre la fait émettre.
+ * Toucher une lettre la fait émettre ; un double toucher retourne la carte.
  */
 @Composable
 fun PcbBoard(
@@ -40,17 +40,22 @@ fun PcbBoard(
     speakerOn: Boolean,
     onNodeTap: (Char) -> Unit,
     modifier: Modifier = Modifier,
+    onDoubleTap: () -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val lit = remember(litCode) { PcbLayout.pathNodes(litCode).map { it.letter }.toSet() }
     val tap by rememberUpdatedState(onNodeTap)
+    val doubleTap by rememberUpdatedState(onDoubleTap)
 
     Canvas(
         modifier.pointerInput(Unit) {
-            detectTapGestures { o ->
-                val s = size.width / PcbLayout.WIDTH
-                PcbLayout.hitTest(o.x / s, o.y / s)?.let { tap(it.letter) }
-            }
+            detectTapGestures(
+                onDoubleTap = { doubleTap() },
+                onTap = { o ->
+                    val s = size.width / PcbLayout.WIDTH
+                    PcbLayout.hitTest(o.x / s, o.y / s)?.let { tap(it.letter) }
+                },
+            )
         },
     ) {
         val s = size.width / PcbLayout.WIDTH
