@@ -9,3 +9,8 @@
 .externalNativeBuild/
 .cxx/
 .kotlin/
+
+# Clé de signature Google Play : jamais dans le dépôt.
+keystore.properties
+*.jks
+*.keystore

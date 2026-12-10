@@ -1,0 +1,29 @@
+Morse Pro transforme votre téléphone en carte d'entraînement au code Morse : une carte électronique noir et or où chaque lettre s'allume au bout du chemin de ses points et de ses traits.
+
+★ UNE CARTE À LED POUR VOIR LE MORSE
+Tout part de l'antenne. Chaque point fait un pas vers la droite (E, I, S, H), chaque trait vers la gauche (T, M, O). Les ronds s'allument en vert pour les points, les rectangles en rouge pour les traits : la lettre est au bout du chemin. Plus elle est loin de l'antenne, plus elle a de signes. Touchez une lettre de la carte pour l'entendre et voir son chemin s'allumer.
+
+★ TAPEZ AU MANIPULATEUR, L'APPLICATION DÉCODE
+Appuyez sur le grand bouton doré comme sur une vraie clé de télégraphe : un appui court pour un point, un appui long pour un trait. L'antenne brille pendant l'appui, le chemin s'allume, et la lettre s'écrit sur l'écran dès que vous marquez une pause. Une pause plus longue sépare les mots.
+
+★ ÉCRIVEZ UN MESSAGE, IL PART EN MORSE
+Écrivez un texte : il est émis signe après signe, lettre surlignée sur l'écran et chemin allumé sur la carte. Choisissez vos signaux : rectangle lumineux rouge et vert, son réglable de 400 à 1 000 Hz, et flash du téléphone pour transmettre de loin. Les accents sont retirés automatiquement et la ponctuation courante est reconnue.
+
+★ RÉCEPTION : FAITES-LUI ÉCOUTER OU REGARDER DU MORSE
+• Au micro : faites jouer du Morse sonore près du téléphone (radio, vidéo, autre téléphone). La tonalité est trouvée seule, le seuil s'adapte au bruit de la pièce et la vitesse de l'émetteur est suivie automatiquement.
+• À la caméra : visez une lampe ou le flash d'un autre téléphone dans le carré de visée. Les éclairs sont décodés et transcrits sur l'écran.
+Le son et l'image sont analysés sur le téléphone, jamais enregistrés ni envoyés.
+
+★ MODE EXERCICE
+Une lettre est émise carte éteinte : retrouvez-la au manipulateur ou en la touchant sur la carte. Bonne réponse : le chemin s'allume. Erreur : la bonne lettre est rejouée pour la mémoriser, et elle reviendra plus souvent. Quatre niveaux, des lettres les plus simples (E T I A N M) jusqu'aux 26 lettres et aux 10 chiffres, avec score et historique.
+
+★ LE MÉMO OTAN AU DOS DE LA CARTE
+Touchez deux fois la carte : elle se retourne et montre l'alphabet phonétique OTAN (Alfa, Bravo, Charlie…) avec le code Morse de chaque lettre et de chaque chiffre.
+
+★ LES DURÉES OFFICIELLES
+Vitesse réglable de 5 à 30 mots par minute, avec les durées de la méthode PARIS : point = 1 unité, trait = 3, silences de 1, 3 et 7 unités.
+
+★ RESPECT DE LA VIE PRIVÉE
+Aucune publicité, aucun achat intégré, aucun compte, aucune connexion Internet, aucune donnée collectée. Le micro et la caméra ne sont demandés que si vous utilisez la réception, et s'arrêtent dès que l'application passe en arrière-plan.
+
+Idéal pour les radioamateurs débutants, les scouts, les passionnés de transmissions, les amateurs d'énigmes et d'escape games, ou simplement pour la curiosité d'apprendre le langage du télégraphe.

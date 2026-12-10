@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Le flash est optionnel : l'appli fonctionne sans. setTorchMode() ne demande pas
          la permission CAMERA (elle ne sert qu'à la réception lumineuse). -->
@@ -13,6 +14,9 @@
          aucune photo ni vidéo enregistrée). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Ajoutée par une bibliothèque de CameraX (media3) ; l'appli n'utilise pas le réseau. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:allowBackup="true"

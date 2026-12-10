@@ -1,0 +1,7 @@
+Première version de Morse Pro :
+• carte Morse Code à LED, fidèle à la carte d'entraînement réelle ;
+• manipulateur avec décodage instantané ;
+• émission de messages en lumière, en son et au flash ;
+• réception du Morse au micro et à la caméra ;
+• mode exercice sur 4 niveaux ;
+• mémo de l'alphabet OTAN au dos de la carte.
