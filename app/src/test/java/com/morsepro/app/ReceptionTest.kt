@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -47,43 +48,20 @@ class ReceptionTest {
         return out.toShortArray()
     }
 
-    /** Décode l'audio comme le fait l'appli (seuils de silence : 2 et 5 unités). */
+    /** Décode l'audio comme le fait l'appli. */
     private fun decode(audio: ShortArray, initialWpm: Int = 12): Pair<String, ToneDetector> {
         val det = ToneDetector(rate)
-        val speed = SpeedTracker(MorseTiming(initialWpm).unitMs)
-        val sb = StringBuilder()
-        var pending = ""
-        var onAt = 0L
-        var offAt = -1L
-        var wordDone = true
+        val rx = RxDecoder(MorseTiming(initialWpm).unitMs)
         var i = 0
         while (i + block <= audio.size) {
             val was = det.on
             val now = det.process(audio.copyOfRange(i, i + block))
             i += block
             val t = i * 1000L / rate
-            if (now != was) {
-                if (now) {
-                    onAt = t
-                    offAt = -1
-                } else {
-                    pending += speed.classify(t - onAt)
-                    offAt = t
-                }
-            } else if (!now && offAt >= 0) {
-                val u = speed.unitMs
-                if (pending.isNotEmpty() && t - offAt >= u * 2) {
-                    sb.append(MorseCode.decode(pending) ?: '*')
-                    pending = ""
-                    wordDone = false
-                }
-                if (!wordDone && t - offAt >= u * 5) {
-                    sb.append(' ')
-                    wordDone = true
-                }
-            }
+            if (now != was) rx.edge(now, t)
+            rx.tick(t, now)
         }
-        return sb.toString().trim() to det
+        return rx.text to det
     }
 
     @Test
@@ -134,5 +112,83 @@ class ReceptionTest {
         assertTrue("unité ${s.unitMs}", s.unitMs in 50..75)
         assertEquals('.', s.classify(65))
         assertEquals('-', s.classify(170))
+    }
+
+    /**
+     * Message en Morse produit par [sound] (valeur d'un échantillon selon le temps dans le
+     * signe en cours et le temps total), signes séparés de [symbolGapUnits] unités.
+     */
+    private fun synthWith(
+        text: String, wpm: Int, symbolGapUnits: Double, letterGapUnits: Double,
+        sound: (inNoteS: Double, totalS: Double) -> Double,
+        gapSound: (sinceEndS: Double, totalS: Double) -> Double = { _, _ -> 0.0 },
+    ): ShortArray {
+        val u = MorseTiming(wpm).unitMs
+        val out = ArrayList<Short>()
+        fun add(ms: Double, f: (Double, Double) -> Double) {
+            val n = (ms * rate / 1000).toInt()
+            for (i in 0 until n) {
+                val v = f(i.toDouble() / rate, out.size.toDouble() / rate)
+                out.add((v * 32767).toInt().coerceIn(-32768, 32767).toShort())
+            }
+        }
+        add(800.0) { _, _ -> 0.0 }
+        for (word in text.split(' ')) {
+            for ((ci, c) in word.withIndex()) {
+                val code = MorseCode.encode(c)!!
+                for ((si, s) in code.withIndex()) {
+                    add((if (s == '-') 3 else 1) * u.toDouble(), sound)
+                    val last = si == code.length - 1
+                    val gap = when {
+                        !last -> symbolGapUnits
+                        ci < word.length - 1 -> letterGapUnits
+                        else -> 7.0
+                    }
+                    add(gap * u, gapSound)
+                }
+            }
+        }
+        add(1500.0) { _, _ -> 0.0 }
+        return out.toShortArray()
+    }
+
+    @Test
+    fun digitalSilenceWithLeakingTone() {
+        // Vidéo : silence numérique absolu au début, puis un bip qui ne s'éteint jamais tout à
+        // fait (résidu à -26 dB). Le seuil de fin de bip ne doit pas tomber sous ce résidu.
+        val tone = { t: Double -> 0.3 * sin(2 * PI * 850 * t) }
+        val audio = synthWith("BCT 031", 23, 1.0, 3.0, { _, t -> tone(t) }, { _, t -> 0.05 * tone(t) })
+        val (text, det) = decode(audio)
+        assertTrue(det.tonal)
+        assertTrue("« $text »", text.endsWith("CT 031"))
+    }
+
+    @Test
+    fun buzzerWithoutPureTone() {
+        // Buzzer grave (140 Hz, riche en harmoniques) qui faiblit pendant chaque signe et
+        // résonne dans les silences ; signes presque collés, lettres à peine plus espacées.
+        val buzz = { t: Double -> if (sin(2 * PI * 140 * t) >= 0) 1.0 else -1.0 }
+        val audio = synthWith(
+            "HELP HELP", 13, 0.4, 2.0,
+            sound = { inNote, t -> 0.25 * buzz(t) * (0.4 + 0.6 * exp(-inNote / 0.05)) },
+            gapSound = { since, t -> 0.1 * buzz(t) * exp(-since / 0.012) },
+        )
+        val (text, det) = decode(audio)
+        assertTrue("le buzzer ne doit pas passer pour un bip pur", !det.tonal)
+        assertEquals("HELP HELP", text)
+    }
+
+    @Test
+    fun speedTrackerClosesLettersOnShortGaps() {
+        val s = SpeedTracker(100)
+        listOf(90L, 240L, 95L, 250L).forEach { s.classify(it) }
+        repeat(6) { s.gap(35) }
+        assertTrue("seuil ${s.letterGapMs}", s.letterGapMs in 100..140)
+        // Rythme standard : environ 2 unités, comme avant.
+        val std = SpeedTracker(100)
+        listOf(100L, 300L, 100L, 300L).forEach { std.classify(it) }
+        repeat(6) { std.gap(95) }
+        assertTrue("seuil ${std.letterGapMs}", std.letterGapMs in 190..200)
+        assertEquals("-..", s.reclassify(listOf(250L, 90L, 95L)))
     }
 }

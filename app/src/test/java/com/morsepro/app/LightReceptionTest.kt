@@ -58,26 +58,14 @@ class LightReceptionTest {
 
     private fun decode(frames: List<Pair<Long, Double>>, initialWpm: Int = 12): String {
         val det = LightDetector()
-        val speed = SpeedTracker(MorseTiming(initialWpm).unitMs)
-        val sb = StringBuilder()
-        var pending = ""
-        var onAt = 0L
-        var offAt = -1L
-        var wordDone = true
+        val rx = RxDecoder(MorseTiming(initialWpm).unitMs)
         for ((t, level) in frames) {
             val was = det.on
             val now = det.process(level)
-            if (now != was) {
-                if (now) { onAt = t; offAt = -1 } else { pending += speed.classify(t - onAt); offAt = t }
-            } else if (!now && offAt >= 0) {
-                val u = speed.unitMs
-                if (pending.isNotEmpty() && t - offAt >= u * 2) {
-                    sb.append(MorseCode.decode(pending) ?: '*'); pending = ""; wordDone = false
-                }
-                if (!wordDone && t - offAt >= u * 5) { sb.append(' '); wordDone = true }
-            }
+            if (now != was) rx.edge(now, t)
+            rx.tick(t, now)
         }
-        return sb.toString().trim()
+        return rx.text
     }
 
     @Test

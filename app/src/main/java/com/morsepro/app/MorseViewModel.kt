@@ -218,6 +218,9 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     private val mic = MicListener { on, at -> onRxEdge(RxSource.MIC, on, at) }
     private var speed = SpeedTracker(timing.unitMs)
     private var rxOnAt = 0L
+    private var rxOffAt = -1L
+    /** Durées des signaux de la lettre en cours, relues si la vitesse estimée change. */
+    private val rxLetter = ArrayList<Long>()
 
     /** À appeler une fois la permission (micro ou caméra) accordée. */
     fun startReception(source: RxSource) {
@@ -229,6 +232,8 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
         pending = ""
         litCode = ""
         speed = SpeedTracker(timing.unitMs)
+        rxOffAt = -1L
+        rxLetter.clear()
         rxError = null
         // La caméra est ouverte par l'écran (viseur), liée au cycle de vie de l'activité.
         if (source == RxSource.MIC && foreground && !mic.start(viewModelScope)) {
@@ -263,14 +268,24 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     private fun onRxEdge(source: RxSource, on: Boolean, atMs: Long) {
         if (rxSource != source) return
         if (on) {
+            if (rxOffAt >= 0) speed.gap(atMs - rxOffAt)
             rxOnAt = atMs
             beginSignal(speed.unitMs * 2, output = false)
         } else {
-            val symbol = speed.classify(atMs - rxOnAt)
-            val u = speed.unitMs
-            // Silence entre signes ≈ 1 unité, entre lettres ≈ 3 : la lettre est close à 2 unités
-            // (les détecteurs raccourcissent déjà un peu chaque silence) ; un mot à 5.
-            endSignal(symbol, u * 2, u * 5, output = false)
+            val onMs = atMs - rxOnAt
+            val symbol = speed.classify(onMs)
+            if (pending.isEmpty()) rxLetter.clear()
+            rxLetter += onMs
+            // Silence entre signes ≈ 1 unité, entre lettres ≈ 3, entre mots ≈ 7 : la lettre est
+            // close vers 2 unités (moins si l'émetteur enchaîne ses signes), le mot à 5.
+            endSignal(symbol, speed.letterGapMs, speed.wordGapMs, output = false)
+            // Les premiers signes ont pu être lus avant que la vitesse soit connue.
+            val reread = speed.reclassify(rxLetter)
+            if (reread.length == pending.length && reread != pending) {
+                pending = reread
+                litCode = reread
+            }
+            rxOffAt = atMs
         }
     }
 
