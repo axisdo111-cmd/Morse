@@ -43,6 +43,7 @@ import com.morsepro.app.MorseViewModel
 import com.morsepro.app.morse.ExercisePhase
 import com.morsepro.app.morse.ExerciseState
 import com.morsepro.app.morse.MorseCode
+import com.morsepro.app.morse.RxSource
 import kotlinx.coroutines.delay
 
 private object Tft {
@@ -80,6 +81,7 @@ fun LcdScreen(
     litCode: String,
     exercise: ExerciseState?,
     exerciseLevel: Int,
+    rxSource: RxSource? = null,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,12 +103,12 @@ fun LcdScreen(
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
             if (exercise != null) ExerciseArea(exercise, exerciseLevel)
-            else MessageArea(text, playIndex, playing, cursorOn)
+            else MessageArea(text, playIndex, playing, cursorOn, rxSource)
             Spacer(Modifier.height(3.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tft.divider))
             Spacer(Modifier.height(3.dp))
             if (exercise != null) ExerciseInputLine(exercise, pending, cursorOn)
-            else InputLine(text.length, playing, pending, lastChar, litCode, cursorOn)
+            else InputLine(text.length, playing, pending, lastChar, litCode, cursorOn, rxSource)
         }
         // Reflet de la vitre.
         Canvas(Modifier.matchParentSize()) {
@@ -121,7 +123,7 @@ fun LcdScreen(
 }
 
 @Composable
-private fun MessageArea(text: String, playIndex: Int, playing: Boolean, cursorOn: Boolean) {
+private fun MessageArea(text: String, playIndex: Int, playing: Boolean, cursorOn: Boolean, rxSource: RxSource?) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val boxHeight = with(LocalDensity.current) { (messageLineHeight * MESSAGE_LINES).toDp() }
 
@@ -129,7 +131,13 @@ private fun MessageArea(text: String, playIndex: Int, playing: Boolean, cursorOn
         when {
             text.isEmpty() && !playing -> {
                 withStyle(SpanStyle(color = Tft.cursor.copy(alpha = if (cursorOn) 1f else 0f))) { append("▌") }
-                withStyle(SpanStyle(color = Tft.hint)) { append("Tapez au manipulateur…") }
+                withStyle(SpanStyle(color = Tft.hint)) { append(
+                        when (rxSource) {
+                            RxSource.MIC -> "À l'écoute du micro…"
+                            RxSource.CAMERA -> "La caméra regarde la lumière…"
+                            null -> "Tapez au manipulateur…"
+                        },
+                    ) }
             }
             playIndex in text.indices -> {
                 append(text.substring(0, playIndex))
@@ -180,6 +188,7 @@ private fun InputLine(
     lastChar: Char?,
     litCode: String,
     cursorOn: Boolean,
+    rxSource: RxSource?,
 ) {
     // Ce qu'on montre : les signes en cours de frappe, la lettre en cours d'émission ou la dernière lettre.
     val (code, result) = when {
@@ -193,7 +202,15 @@ private fun InputLine(
         if (code.isEmpty() && playing) {
             withStyle(SpanStyle(color = Tft.hint)) { append("espace") }
         } else if (code.isEmpty()) {
-            withStyle(SpanStyle(color = Tft.hint, fontSize = 13.sp)) { append("Appui long : écrire un message") }
+            withStyle(SpanStyle(color = Tft.hint, fontSize = 13.sp)) {
+                append(
+                    when (rxSource) {
+                        RxSource.MIC -> "Réception : faites jouer du Morse près du micro"
+                        RxSource.CAMERA -> "Réception : visez une lampe qui clignote"
+                        null -> "Appui long : écrire un message"
+                    },
+                )
+            }
         } else {
             for (s in code) {
                 if (s == '-') withStyle(SpanStyle(color = Palette.ledRed)) { append("▬ ") }

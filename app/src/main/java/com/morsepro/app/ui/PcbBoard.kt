@@ -39,6 +39,7 @@ fun PcbBoard(
     litCode: String,
     speakerOn: Boolean,
     onNodeTap: (Char) -> Unit,
+    antennaOn: Boolean = false,
     modifier: Modifier = Modifier,
     onDoubleTap: () -> Unit = {},
 ) {
@@ -94,7 +95,7 @@ fun PcbBoard(
         for (t in PcbLayout.traces) {
             drawLine(Palette.gold, p(t.x1, t.y1), p(t.x2, t.y2), traceW, StrokeCap.Round)
         }
-        drawAntenna(s)
+        drawAntenna(s, antennaOn)
 
         // Halos des LED allumées, puis les LED.
         for (n in PcbLayout.nodes) if (n.letter in lit) {
@@ -159,18 +160,32 @@ private fun DrawScope.drawNode(n: PcbNode, lit: Boolean, s: Float) {
     }
 }
 
-/** Antenne : triangle pointe en bas avec son « V » intérieur. */
-private fun DrawScope.drawAntenna(s: Float) {
-    val stroke = Stroke(3.2f * s)
+/**
+ * Antenne : triangle pointe en bas avec son « V » intérieur. Comme sur la vraie carte,
+ * elle s'allume en jaune tant que le signal est émis (manipulateur enfoncé ou lecture).
+ */
+private fun DrawScope.drawAntenna(s: Float, on: Boolean) {
+    val color = if (on) Palette.antenna else Palette.gold
+    if (on) {
+        val c = Offset(305 * s, 96 * s)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Palette.antenna.copy(alpha = 0.7f), Palette.antenna.copy(alpha = 0.2f), Color.Transparent),
+                center = c, radius = 58 * s,
+            ),
+            radius = 58 * s, center = c,
+        )
+    }
+    val stroke = Stroke((if (on) 4.2f else 3.2f) * s)
     val outer = Path().apply {
         moveTo(276 * s, 80 * s); lineTo(334 * s, 80 * s); lineTo(305 * s, 118 * s); close()
     }
-    drawPath(outer, Palette.gold, style = stroke)
+    drawPath(outer, color, style = stroke)
     val inner = Path().apply {
         moveTo(291 * s, 86 * s); lineTo(305 * s, 108 * s); lineTo(319 * s, 86 * s)
         moveTo(305 * s, 86 * s); lineTo(305 * s, 108 * s)
     }
-    drawPath(inner, Palette.gold, style = Stroke(2.4f * s))
+    drawPath(inner, color, style = Stroke((if (on) 3.2f else 2.4f) * s))
 }
 
 /** Symbole haut-parleur « ((o)) » en bas de la carte ; il brille quand le son joue. */

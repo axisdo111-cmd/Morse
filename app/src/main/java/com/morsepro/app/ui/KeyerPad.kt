@@ -40,6 +40,7 @@ fun KeyerPad(
     onDown: () -> Unit,
     onUp: () -> Unit,
     modifier: Modifier = Modifier,
+    receiving: Boolean = false,
 ) {
     val down by rememberUpdatedState(onDown)
     val up by rememberUpdatedState(onUp)
@@ -69,7 +70,11 @@ fun KeyerPad(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    if (enabled) "MANIPULATEUR" else "LECTURE…",
+                    when {
+                        enabled -> "MANIPULATEUR"
+                        receiving -> "RÉCEPTION…"
+                        else -> "LECTURE…"
+                    },
                     color = Color(0xFF2A1E08), fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp,
                 )
                 Text(

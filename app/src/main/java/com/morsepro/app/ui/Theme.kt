@@ -13,6 +13,7 @@ object Palette {
     val board = Color(0xFF0B0B0B)
     val ledRed = Color(0xFFFF2B2B)
     val ledGreen = Color(0xFF2BFF5A)
+    val antenna = Color(0xFFFFE14A)
     val ledOff = Color(0xFF1E1E1E)
     val lcdBack = Color(0xFFA9C45A)
     val lcdBackDark = Color(0xFF8DA844)

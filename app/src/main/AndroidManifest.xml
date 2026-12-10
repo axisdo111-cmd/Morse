@@ -2,8 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Le flash est optionnel : l'appli fonctionne sans. setTorchMode() ne demande pas
-         la permission CAMERA. -->
+         la permission CAMERA (elle ne sert qu'à la réception lumineuse). -->
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
+    <!-- Réception : le micro écoute du Morse sonore (analysé sur place, jamais enregistré). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Réception lumineuse : la caméra du dos regarde une lampe (analysée sur place,
+         aucune photo ni vidéo enregistrée). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="true"

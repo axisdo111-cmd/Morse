@@ -13,6 +13,9 @@ import com.morsepro.app.morse.ExerciseState
 import com.morsepro.app.morse.MorseCode
 import com.morsepro.app.morse.MorseTiming
 import com.morsepro.app.morse.Signal
+import com.morsepro.app.morse.SpeedTracker
+import com.morsepro.app.morse.RxSource
+import com.morsepro.app.input.MicListener
 import com.morsepro.app.output.TonePlayer
 import com.morsepro.app.output.TorchController
 import kotlinx.coroutines.Job
@@ -114,7 +117,14 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
             pending = ""
             litCode = ""
             emit(null)
+            // L'écoute s'arrête en arrière-plan ; elle reprendra au retour (la caméra suit
+            // d'elle-même le cycle de vie de l'écran).
+            mic.stop()
         } else {
+            if (rxSource == RxSource.MIC && !mic.start(viewModelScope)) {
+                rxSource = null
+                rxError = RxSource.MIC
+            }
             // Retour au premier plan : la question interrompue reprend.
             exercise?.let {
                 when (it.phase) {
@@ -133,41 +143,134 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------- manipulateur
 
     fun keyDown() {
-        if (playing || keyPressed) return
+        if (playing || keyPressed || receiving) return
         val ex = exercise
         if (ex != null && ex.phase != ExercisePhase.ANSWER) return
         keyPressed = true
-        gapJob?.cancel()
-        if (pending.isEmpty()) litCode = ""
         pressStart = SystemClock.uptimeMillis()
-        // Pendant l'appui, la LED du PCB qu'on est en train d'atteindre s'allume déjà.
-        litCode = pending + '.'
-        emit(Signal.DOT)
-        // Si l'appui dure, le point devient un trait : le rectangle et les LED passent au rouge.
-        pressJob = viewModelScope.launch {
-            delay(timing.dashThresholdMs)
-            litCode = pending + '-'
-            emit(Signal.DASH)
-        }
+        beginSignal(timing.dashThresholdMs, output = true)
     }
 
     fun keyUp() {
         if (!keyPressed) return
         keyPressed = false
-        pressJob?.cancel()
         val held = SystemClock.uptimeMillis() - pressStart
-        emit(null)
         val symbol = if (held < timing.dashThresholdMs) '.' else '-'
+        endSignal(symbol, timing.letterGapMs, timing.wordGapMs, output = true)
+    }
+
+    /**
+     * Début d'un signal (manipulateur enfoncé ou bip entendu). Comme sur la vraie carte :
+     * seule l'antenne s'allume, le chemin déjà tapé reste affiché ; un point s'allumera à la
+     * fin du signal, un trait dès que le signal dépasse [dashAfterMs].
+     * [output] : reproduire le signal au son et au flash (pas pour un signal reçu).
+     */
+    private fun beginSignal(dashAfterMs: Long, output: Boolean) {
+        gapJob?.cancel()
+        pressJob?.cancel()
+        litCode = pending
+        show(Signal.DOT, output)
+        pressJob = viewModelScope.launch {
+            delay(dashAfterMs)
+            litCode = pending + '-'
+            show(Signal.DASH, output)
+        }
+    }
+
+    /** Fin d'un signal : le signe s'ajoute ; la lettre est validée après [letterGapMs] de silence. */
+    private fun endSignal(symbol: Char, letterGapMs: Long, wordGapMs: Long, output: Boolean) {
+        pressJob?.cancel()
+        show(null, output)
         if (pending.length >= 8) return
         pending += symbol
         litCode = pending
         gapJob = viewModelScope.launch {
-            delay(timing.letterGapMs)
+            delay(letterGapMs)
             commitLetter()
-            // La lettre reste affichée sur le PCB un court instant, puis les LED s'éteignent.
-            delay(timing.wordGapMs - timing.letterGapMs)
-            litCode = ""
+            delay(wordGapMs - letterGapMs)
             if (exercise == null && text.isNotEmpty() && !text.endsWith(' ')) appendText(" ")
+            // Comme sur la vraie carte, la lettre reste affichée environ une seconde après
+            // le dernier signe, puis toutes les LED s'éteignent.
+            delay((LETTER_HOLD_MS - wordGapMs).coerceAtLeast(0))
+            litCode = ""
+        }
+    }
+
+    private fun show(s: Signal?, output: Boolean) {
+        if (output) emit(s) else signal = s
+    }
+
+    // ------------------------------------------------------------- réception
+
+    /**
+     * Réception : du Morse venu de l'extérieur est transcrit sur l'écran, au micro (bips)
+     * ou à la caméra du dos (signaux lumineux). null = pas de réception.
+     */
+    var rxSource by mutableStateOf<RxSource?>(null)
+        private set
+
+    val receiving: Boolean get() = rxSource != null
+
+    /** Source qui n'a pas pu démarrer (micro ou caméra occupés, absents…). */
+    var rxError by mutableStateOf<RxSource?>(null)
+        private set
+
+    private val mic = MicListener { on, at -> onRxEdge(RxSource.MIC, on, at) }
+    private var speed = SpeedTracker(timing.unitMs)
+    private var rxOnAt = 0L
+
+    /** À appeler une fois la permission (micro ou caméra) accordée. */
+    fun startReception(source: RxSource) {
+        if (rxSource == source) return
+        stopReception()
+        stopExercise()
+        stopPlayback()
+        gapJob?.cancel()
+        pending = ""
+        litCode = ""
+        speed = SpeedTracker(timing.unitMs)
+        rxError = null
+        // La caméra est ouverte par l'écran (viseur), liée au cycle de vie de l'activité.
+        if (source == RxSource.MIC && foreground && !mic.start(viewModelScope)) {
+            rxError = source
+            return
+        }
+        rxSource = source
+    }
+
+    fun stopReception() {
+        if (rxSource == null) return
+        rxSource = null
+        mic.stop()
+        pressJob?.cancel()
+        show(null, output = false)
+    }
+
+    /** La caméra n'a pas pu s'ouvrir. */
+    fun onCameraError() {
+        if (rxSource != RxSource.CAMERA) return
+        stopReception()
+        rxError = RxSource.CAMERA
+    }
+
+    fun dismissRxError() {
+        rxError = null
+    }
+
+    /** Front lumineux vu par la caméra ([atMs] : horodatage de l'image). */
+    fun onLightEdge(on: Boolean, atMs: Long) = onRxEdge(RxSource.CAMERA, on, atMs)
+
+    private fun onRxEdge(source: RxSource, on: Boolean, atMs: Long) {
+        if (rxSource != source) return
+        if (on) {
+            rxOnAt = atMs
+            beginSignal(speed.unitMs * 2, output = false)
+        } else {
+            val symbol = speed.classify(atMs - rxOnAt)
+            val u = speed.unitMs
+            // Silence entre signes ≈ 1 unité, entre lettres ≈ 3 : la lettre est close à 2 unités
+            // (les détecteurs raccourcissent déjà un peu chaque silence) ; un mot à 5.
+            endSignal(symbol, u * 2, u * 5, output = false)
         }
     }
 
@@ -226,6 +329,7 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     fun playMessage(message: String) {
         val norm = MorseCode.normalize(message)
         if (norm.isEmpty()) return
+        stopReception()
         stopExercise()
         gapJob?.cancel()
         pending = ""
@@ -235,6 +339,7 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Rejoue le contenu actuel du LCD. */
     fun replay() {
+        stopReception()
         if (exercise != null) {
             if (exercise?.phase == ExercisePhase.ANSWER) askCurrent()
             return
@@ -248,6 +353,7 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     /** Toucher une lettre du PCB la fait entendre/voir sans modifier le texte. */
     fun preview(letter: Char) {
         if (playing || keyPressed) return
+        stopReception()
         if (exercise != null) {
             // En exercice, toucher une lettre de la carte = répondre.
             if (exercise?.phase == ExercisePhase.ANSWER) {
@@ -318,6 +424,7 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun startExercise() {
+        stopReception()
         stopPlayback()
         gapJob?.cancel()
         pending = ""
@@ -378,6 +485,7 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        mic.stop()
         emit(null)
         tone.stop()
         torch.release()
@@ -385,5 +493,7 @@ class MorseViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val MAX_TEXT = 500
+        /** Durée d'affichage d'une lettre tapée, mesurée sur la vidéo de la carte (≈ 1,1 s). */
+        const val LETTER_HOLD_MS = 1100L
     }
 }
